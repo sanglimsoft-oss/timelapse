@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>The camera takes the pictures of your time lapse. 타임랩스 사진을 찍는 데 카메라를 씁니다.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Time lapse videos have no sound; the microphone is not used. 타임랩스에는 소리를 녹음하지 않습니다.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Saves your finished video to Photos. 완성한 영상을 사진 앱에 저장합니다.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
