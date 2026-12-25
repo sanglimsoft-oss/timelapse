@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timelapse_core/timelapse_core.dart';
+import 'package:sanglimsoft_design/sanglimsoft_design.dart';
 
 import '../../core/app_info.dart';
 import '../../core/strings.dart';
@@ -183,7 +185,7 @@ class _HomePageState extends ConsumerState<HomePage>
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(SlGap.m),
         children: [
           if (interrupted > 0)
             Card(
@@ -201,38 +203,42 @@ class _HomePageState extends ConsumerState<HomePage>
                 onTap: () => _open(const VideosPage()),
               ),
             ),
-          SizedBox(
-            height: 240,
-            child: ColoredBox(
-              color: Colors.black,
-              child: _failed
-                  ? Center(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          children: [
-                            Text(
-                              context.t(
-                                'Camera unavailable. Allow camera access in system settings.',
-                                '카메라를 쓸 수 없어요. 시스템 설정에서 카메라 권한을 허용하세요.',
+          ClipRRect(
+            borderRadius: slCorners,
+            child: SizedBox(
+              height: 240,
+              child: ColoredBox(
+                color: Theme.of(context).colorScheme.surfaceContainer,
+                child: _failed
+                    ? Center(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.all(SlGap.m),
+                          child: Column(
+                            children: [
+                              Text(
+                                context.t(
+                                  'Camera unavailable. Allow camera access in system settings.',
+                                  '카메라를 쓸 수 없어요. 시스템 설정에서 카메라 권한을 허용하세요.',
+                                ),
+                                textAlign: TextAlign.center,
                               ),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: Colors.white),
-                            ),
-                            TextButton(
-                              onPressed: _openPreview,
-                              child: Text(context.t('Try again', '다시 시도')),
-                            ),
-                          ],
+                              TextButton(
+                                onPressed: _openPreview,
+                                child: Text(context.t('Try again', '다시 시도')),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    )
-                  : _ready
-                  ? ref.watch(cameraProvider).preview()
-                  : null,
+                      )
+                    : _ready
+                    ? ref.watch(cameraProvider).preview()
+                    : null,
+              ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: SlGap.m),
+          _Summary(settings),
+          const SizedBox(height: SlGap.m),
           if (_lenses.length > 1) ...[
             _Choices<Lens>(
               label: context.t('Camera', '카메라'),
@@ -245,13 +251,22 @@ class _HomePageState extends ConsumerState<HomePage>
               },
             ),
           ],
-          _Choices<int>(
-            label: context.t('Interval', '촬영 간격'),
-            values: _intervals,
-            selected: settings.interval.inMilliseconds,
-            name: (ms) => intervalName(context, ms),
-            onSelected: (ms) => _change(
-              settings.copyWith(interval: Duration(milliseconds: ms)),
+          Text(
+            '${context.t('Interval', '촬영 간격')}  '
+            '${intervalName(context, settings.interval.inMilliseconds)}',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          Slider(
+            max: _intervals.length - 1,
+            divisions: _intervals.length - 1,
+            value: math
+                .max(0, _intervals.indexOf(settings.interval.inMilliseconds))
+                .toDouble(),
+            label: intervalName(context, settings.interval.inMilliseconds),
+            onChanged: (i) => _change(
+              settings.copyWith(
+                interval: Duration(milliseconds: _intervals[i.round()]),
+              ),
             ),
           ),
           _Choices<Resolution>(
@@ -287,9 +302,7 @@ class _HomePageState extends ConsumerState<HomePage>
               label: context.t('Shooting time', '촬영 시간'),
               values: _minutes,
               selected: settings.duration.inMinutes,
-              name: (m) => m < 60
-                  ? '$m${context.t(' min', '분')}'
-                  : '${m ~/ 60}${context.t(' h', '시간')}',
+              name: (m) => _minutesName(context, m),
               onSelected: (m) =>
                   _change(settings.copyWith(duration: Duration(minutes: m))),
             ),
@@ -302,7 +315,7 @@ class _HomePageState extends ConsumerState<HomePage>
               onSelected: (n) => _change(settings.copyWith(shots: n)),
             ),
           const _Estimate(),
-          const SizedBox(height: 8),
+          const SizedBox(height: SlGap.s),
           Text(
             context.t(
               'Keep this app open while shooting. The screen stays on and can be dimmed. Plug in for long sessions, and tell people who may be filmed.',
@@ -313,15 +326,51 @@ class _HomePageState extends ConsumerState<HomePage>
         ],
       ),
       bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: FilledButton.icon(
+        minimum: const EdgeInsets.all(SlGap.s),
+        child: Center(
+          heightFactor: 1,
+          child: ActionDot(
+            size: 72,
+            icon: Icons.fiber_manual_record,
+            tooltip: context.t('Start', '촬영 시작'),
             onPressed: _ready && !_starting ? _start : null,
-            icon: const Icon(Icons.fiber_manual_record),
-            label: Text(context.t('Start', '촬영 시작')),
           ),
         ),
       ),
+    );
+  }
+}
+
+String _minutesName(BuildContext context, int m) => m < 60
+    ? '$m${context.t(' min', '분')}'
+    : '${m ~/ 60}${context.t(' h', '시간')}';
+
+/// The interval, and how much shooting turns into how much video.
+class _Summary extends StatelessWidget {
+  const _Summary(this.settings);
+
+  final CaptureSettings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final ms = settings.interval.inMilliseconds;
+    final plan =
+        settings.plan ??
+        CapturePlan.forDuration(
+          interval: settings.interval,
+          shootingTime: const Duration(hours: 1),
+          playbackFps: settings.fps,
+        );
+    final from = switch (settings.stopMode) {
+      StopMode.manual => _minutesName(context, 60),
+      StopMode.duration => _minutesName(context, settings.duration.inMinutes),
+      StopMode.shots => '${settings.shots}${context.t(' shots', '장')}',
+    };
+    final seconds = (plan.videoLength.inMilliseconds / 1000).toStringAsFixed(1);
+    return HeroNumber(
+      ms < 60000 ? (ms == 500 ? '0.5' : '${ms ~/ 1000}') : '${ms ~/ 60000}',
+      unit: ms < 60000 ? context.t('s', '초') : context.t('min', '분'),
+      caption: context.t('$from → $seconds s video', '$from → $seconds초 영상'),
     );
   }
 }
@@ -343,13 +392,13 @@ class _Choices<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.only(bottom: SlGap.s),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: Theme.of(context).textTheme.titleSmall),
         Wrap(
-          spacing: 8,
+          spacing: SlGap.s,
           children: [
             for (final value in values)
               ChoiceChip(
@@ -394,19 +443,19 @@ class _Estimate extends ConsumerWidget {
         .value
         ?.percentFor(plan?.shootingTime ?? const Duration(hours: 1));
     Widget row(String name, String value) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: SlGap.xs / 2),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(child: Text(name)),
-          const SizedBox(width: 8),
+          const SizedBox(width: SlGap.s),
           Expanded(child: Text(value, textAlign: TextAlign.end)),
         ],
       ),
     );
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(SlGap.m),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

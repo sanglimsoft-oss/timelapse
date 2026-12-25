@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timelapse_core/timelapse_core.dart';
+import 'package:sanglimsoft_design/sanglimsoft_design.dart';
 
 import '../../core/strings.dart';
 import '../../data/device.dart';
@@ -86,12 +87,10 @@ class _CapturePageState extends ConsumerState<CapturePage>
     return PopScope(
       canPop: done || state.phase == Phase.idle,
       child: Theme(
-        data: ThemeData(
-          colorSchemeSeed: const Color(0xFF3D6E70),
-          brightness: Brightness.dark,
-        ),
+        data: sanglimTheme(Brightness.dark),
         child: Scaffold(
-          backgroundColor: Colors.black,
+          // Truly black while dimmed, to spare the screen and battery.
+          backgroundColor: _dim ? Colors.black : null,
           body: SafeArea(
             child: _dim
                 ? _dimmed(state)
@@ -118,7 +117,7 @@ class _CapturePageState extends ConsumerState<CapturePage>
           '${clock(state.elapsed)}\n'
           '${context.t('Tap to brighten', '눌러서 밝게')}',
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white38),
+          style: TextStyle(color: SlTone.dark.muted.withValues(alpha: 0.6)),
         ),
       ),
     ),
@@ -126,12 +125,12 @@ class _CapturePageState extends ConsumerState<CapturePage>
 
   Widget _saving() => Center(
     child: Padding(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(SlGap.l),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const CircularProgressIndicator(),
-          const SizedBox(height: 16),
+          const SizedBox(height: SlGap.m),
           Text(
             context.t(
               'Making the video. Keep the app open.',
@@ -168,17 +167,12 @@ class _CapturePageState extends ConsumerState<CapturePage>
         Expanded(child: ref.watch(cameraProvider).preview()),
         Flexible(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(SlGap.m),
             child: Column(
               children: [
-                Text(
+                HeroNumber(
                   clock(state.elapsed),
-                  // This context is above the dark theme of this page.
-                  style: const TextStyle(fontSize: 32, color: Colors.white),
-                ),
-                Text(
-                  '● ${context.t('Shots', '찍은 장수')}: ${state.shots}',
-                  textAlign: TextAlign.center,
+                  caption: '● ${context.t('Shots', '찍은 장수')}: ${state.shots}',
                 ),
                 if (state.skipped > 0)
                   Text('${context.t('Missed', '놓친 장수')}: ${state.skipped}'),
@@ -191,30 +185,27 @@ class _CapturePageState extends ConsumerState<CapturePage>
                   Text(
                     warning,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.amber),
+                    // This context is above the dark theme of this page.
+                    style: TextStyle(
+                      color: sanglimScheme(Brightness.dark).error,
+                    ),
                   ),
               ],
             ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            alignment: WrapAlignment.center,
-            children: [
-              OutlinedButton.icon(
-                onPressed: () => _setDim(true),
-                icon: const Icon(Icons.brightness_low),
-                label: Text(context.t('Dim screen', '화면 어둡게')),
-              ),
-              FilledButton.icon(
-                onPressed: _confirmStop,
-                icon: const Icon(Icons.stop),
-                label: Text(context.t('Stop', '종료')),
-              ),
-            ],
+        ActionDock(
+          action: ActionDot(
+            icon: Icons.stop,
+            tooltip: context.t('Stop', '종료'),
+            onPressed: _confirmStop,
+          ),
+          title: context.t('Stop', '종료'),
+          onTap: _confirmStop,
+          trailing: IconButton(
+            tooltip: context.t('Dim screen', '화면 어둡게'),
+            icon: const Icon(Icons.brightness_low),
+            onPressed: () => _setDim(true),
           ),
         ),
       ],
@@ -244,11 +235,11 @@ class _CapturePageState extends ConsumerState<CapturePage>
     };
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(SlGap.l),
         child: Column(
           children: [
             Text(reason, textAlign: TextAlign.center),
-            const SizedBox(height: 8),
+            const SizedBox(height: SlGap.s),
             Text(
               state.saveFailed
                   ? context.t(
@@ -263,7 +254,7 @@ class _CapturePageState extends ConsumerState<CapturePage>
                   : context.t('No pictures were taken.', '찍힌 사진이 없어요.'),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: SlGap.m),
             FilledButton(
               onPressed: () {
                 ref.read(recorderProvider.notifier).reset();

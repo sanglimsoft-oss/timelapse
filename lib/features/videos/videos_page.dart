@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sanglimsoft_design/sanglimsoft_design.dart';
 
 import '../../core/strings.dart';
 import '../../data/camera.dart';
@@ -104,7 +105,7 @@ class _VideosPageState extends ConsumerState<VideosPage> {
                 data: (list) => list.isEmpty
                     ? Center(
                         child: Padding(
-                          padding: const EdgeInsets.all(24),
+                          padding: const EdgeInsets.all(SlGap.l),
                           child: Text(
                             context.t(
                               'No videos yet. Start a time lapse to see it here.',
@@ -114,9 +115,11 @@ class _VideosPageState extends ConsumerState<VideosPage> {
                           ),
                         ),
                       )
-                    : ListView.builder(
-                        padding: const EdgeInsets.all(12),
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(SlGap.m),
                         itemCount: list.length,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(height: SlGap.s),
                         itemBuilder: (_, i) => _card(list[i]),
                       ),
               ),
@@ -143,7 +146,7 @@ class _VideosPageState extends ConsumerState<VideosPage> {
         );
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(SlGap.m),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
