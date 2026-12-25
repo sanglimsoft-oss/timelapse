@@ -4,6 +4,10 @@ Open-source time lapse app by SanglimSoft for iOS and Android. 한국어 이름:
 
 No ads, no account, no network. Videos stay on your device.
 
+| Set up | My videos |
+|---|---|
+| <img src="docs/home.png" width="240" alt="Camera preview with interval and stop settings"> | <img src="docs/videos.png" width="240" alt="List of finished and cut off recordings"> |
+
 ## Features
 
 - Interval from 0.5 s to 10 min, 720p or 1080p, 15 to 60 frames per second
