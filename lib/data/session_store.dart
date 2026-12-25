@@ -34,10 +34,35 @@ class SessionStore {
   Future<void> save(Session session) =>
       _write(File('${session.dir.path}/session.json'), session.toJson());
 
-  Future<void> _write(File file, Object json) async {
-    final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(jsonEncode(json), flush: true);
-    await tmp.rename(file.path);
+  Future<void> _writing = Future.value();
+
+  // One write at a time: shooting and encoding both save the session.
+  Future<void> _write(File file, Object json) {
+    final text = jsonEncode(json);
+    final next = _writing.then((_) async {
+      final tmp = File('${file.path}.tmp');
+      await tmp.writeAsString(text, flush: true);
+      await tmp.rename(file.path);
+    });
+    _writing = next.catchError((Object _) {});
+    return next;
+  }
+
+  /// The capture settings last chosen, or null if unknown or damaged.
+  Future<CaptureSettings?> settings() async {
+    try {
+      final text = await File('${root.path}/settings.json').readAsString();
+      return CaptureSettings.fromJson(
+        (jsonDecode(text) as Map).cast<String, Object?>(),
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<void> saveSettings(CaptureSettings value) async {
+    await root.create(recursive: true);
+    await _write(File('${root.path}/settings.json'), value.toJson());
   }
 
   /// All sessions, newest first. A session still marked as recording that is
@@ -56,7 +81,11 @@ class SessionStore {
         if (session.manifest.state == SessionState.recording &&
             session.id != activeId) {
           session.manifest = session.manifest.interrupt();
-          await save(session);
+          try {
+            await save(session);
+          } on Object {
+            // A full disk must not hide the recording.
+          }
         }
         result.add(session);
       } on Object {
@@ -85,11 +114,24 @@ class SessionStore {
 
   /// The index for the next frame folder.
   Future<int> nextIndex(Session session) async {
-    var next = session.manifest.segments.length;
-    for (final index in await pending(session)) {
+    // Segments can be missing, so count from the numbers in use.
+    var next = 0;
+    for (final index in [
+      for (final segment in session.manifest.segments) _number(segment.name),
+      ...await pending(session),
+    ]) {
       if (index >= next) next = index + 1;
     }
     return next;
+  }
+
+  static int _number(String name) =>
+      int.tryParse(name.split('.').first.replaceAll(RegExp(r'\D'), '')) ?? 0;
+
+  // A damaged picture would make every later attempt to save fail.
+  static Future<bool> _isJpeg(File file) async {
+    final head = await file.openRead(0, 2).expand((bytes) => bytes).toList();
+    return head.length == 2 && head[0] == 0xFF && head[1] == 0xD8;
   }
 
   /// Turns one frame folder into a segment and removes the pictures.
@@ -100,7 +142,10 @@ class SessionStore {
     final listed = session.manifest.segments.any((s) => s.name == name);
     final frames = [
       await for (final entry in dir.list())
-        if (entry is File && entry.path.endsWith('.jpg')) entry.path,
+        if (entry is File &&
+            entry.path.endsWith('.jpg') &&
+            await _isJpeg(entry))
+          entry.path,
     ]..sort();
     if (!listed && frames.isNotEmpty) {
       final output = File('${session.dir.path}/$name');
@@ -148,7 +193,11 @@ class SessionStore {
     for (final name in plan.discard.keys) {
       await File('${session.dir.path}/$name').delete();
     }
-    session.manifest = plan.manifest;
+    // A segment encoded late still belongs where it was shot.
+    session.manifest = plan.manifest.copyWith(
+      segments: [...plan.manifest.segments]
+        ..sort((a, b) => _number(a.name).compareTo(_number(b.name))),
+    );
     session.shots = plan.usableShots;
     await save(session);
   }

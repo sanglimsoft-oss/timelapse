@@ -24,6 +24,7 @@ class _VideosPageState extends ConsumerState<VideosPage> {
     if (_busy) return;
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context);
     final failure = context.t(
       'That did not work. Check free space and permissions.',
       '실패했어요. 저장공간과 권한을 확인하세요.',
@@ -37,7 +38,7 @@ class _VideosPageState extends ConsumerState<VideosPage> {
     if (message != null) {
       messenger.showSnackBar(SnackBar(content: Text(message)));
     }
-    ref.invalidate(sessionsProvider);
+    container.invalidate(sessionsProvider);
     if (mounted) setState(() => _busy = false);
   }
 
@@ -45,8 +46,9 @@ class _VideosPageState extends ConsumerState<VideosPage> {
     final camera = ref.read(cameraProvider);
     final lenses = await camera.lenses();
     final Lens lens = lenses.firstWhere(
-      (l) => !l.front,
-      orElse: () => lenses.first,
+      (l) => l.id == session.lens,
+      orElse: () =>
+          lenses.firstWhere((l) => !l.front, orElse: () => lenses.first),
     );
     final error = await ref
         .read(recorderProvider.notifier)
@@ -83,40 +85,44 @@ class _VideosPageState extends ConsumerState<VideosPage> {
   @override
   Widget build(BuildContext context) {
     final sessions = ref.watch(sessionsProvider);
-    return Scaffold(
-      appBar: AppBar(title: Text(context.t('My videos', '내 영상'))),
-      body: Column(
-        children: [
-          if (_busy) const LinearProgressIndicator(),
-          Expanded(
-            child: sessions.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (_, _) => Center(
-                child: Text(
-                  context.t('Could not read your videos.', '영상 목록을 읽지 못했어요.'),
+    // Leaving while a video is being made would allow a second run on it.
+    return PopScope(
+      canPop: !_busy,
+      child: Scaffold(
+        appBar: AppBar(title: Text(context.t('My videos', '내 영상'))),
+        body: Column(
+          children: [
+            if (_busy) const LinearProgressIndicator(),
+            Expanded(
+              child: sessions.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (_, _) => Center(
+                  child: Text(
+                    context.t('Could not read your videos.', '영상 목록을 읽지 못했어요.'),
+                  ),
                 ),
-              ),
-              data: (list) => list.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          context.t(
-                            'No videos yet. Start a time lapse to see it here.',
-                            '아직 영상이 없어요. 타임랩스를 찍으면 여기에 모여요.',
+                data: (list) => list.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            context.t(
+                              'No videos yet. Start a time lapse to see it here.',
+                              '아직 영상이 없어요. 타임랩스를 찍으면 여기에 모여요.',
+                            ),
+                            textAlign: TextAlign.center,
                           ),
-                          textAlign: TextAlign.center,
                         ),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(12),
+                        itemCount: list.length,
+                        itemBuilder: (_, i) => _card(list[i]),
                       ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.all(12),
-                      itemCount: list.length,
-                      itemBuilder: (_, i) => _card(list[i]),
-                    ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

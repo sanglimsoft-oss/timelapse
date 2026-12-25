@@ -26,15 +26,25 @@ class CaptureSettings {
     this.shots = 900,
   });
 
-  factory CaptureSettings.fromJson(Map<String, Object?> json) =>
-      CaptureSettings(
-        interval: Duration(milliseconds: json['intervalMs'] as int),
-        resolution: Resolution.values.byName(json['resolution'] as String),
-        fps: json['fps'] as int,
-        stopMode: StopMode.values.byName(json['stopMode'] as String),
-        duration: Duration(seconds: json['durationS'] as int),
-        shots: json['shots'] as int,
-      );
+  /// Throws when [json] is damaged or out of range.
+  factory CaptureSettings.fromJson(Map<String, Object?> json) {
+    final settings = CaptureSettings(
+      interval: Duration(milliseconds: json['intervalMs'] as int),
+      resolution: Resolution.values.byName(json['resolution'] as String),
+      fps: json['fps'] as int,
+      stopMode: StopMode.values.byName(json['stopMode'] as String),
+      duration: Duration(seconds: json['durationS'] as int),
+      shots: json['shots'] as int,
+    );
+    checkInterval(settings.interval);
+    if (settings.fps < 1 ||
+        settings.fps > 120 ||
+        settings.shots < 1 ||
+        settings.duration.isNegative) {
+      throw const FormatException('Invalid settings.');
+    }
+    return settings;
+  }
 
   final Duration interval;
   final Resolution resolution;
@@ -94,6 +104,7 @@ class Session {
     this.height = 0,
     this.active = Duration.zero,
     this.shots = 0,
+    this.lens,
   });
 
   factory Session.fromJson(Directory dir, Map<String, Object?> json) => Session(
@@ -108,6 +119,7 @@ class Session {
     height: json['height'] as int,
     active: Duration(seconds: json['activeS'] as int),
     shots: json['shots'] as int,
+    lens: json['lens'] as String?,
   );
 
   final Directory dir;
@@ -122,6 +134,9 @@ class Session {
   /// Pictures taken.
   int shots;
 
+  /// Id of the camera used last.
+  String? lens;
+
   String get id => manifest.id;
   bool get finished => manifest.state == SessionState.finished;
   File get video => File('${dir.path}/final.mp4');
@@ -135,5 +150,6 @@ class Session {
     'height': height,
     'activeS': active.inSeconds,
     'shots': shots,
+    'lens': lens,
   };
 }

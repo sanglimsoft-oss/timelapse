@@ -120,8 +120,9 @@ class Recorder extends Notifier<RecorderState> {
         session = resume;
         await store.repair(session);
         session.manifest = session.manifest.resume();
-        await store.save(session);
       }
+      session.lens = lens.id;
+      await store.save(session);
       _session = session;
       _lens = lens;
       _status = _startStatus = status;
@@ -200,10 +201,6 @@ class Recorder extends Notifier<RecorderState> {
   Future<StopReason?> _step() async {
     final session = _session!;
     final settings = session.settings;
-    if (settings.stopMode == StopMode.duration &&
-        _elapsed > settings.duration + const Duration(seconds: 1)) {
-      return StopReason.planned;
-    }
     if (now().difference(_lastStatus!) >= const Duration(seconds: 10)) {
       final reason = await _checkDevice();
       if (reason != null) return reason;
@@ -214,7 +211,10 @@ class Recorder extends Notifier<RecorderState> {
       await _shoot();
       if (_failures >= 5) return StopReason.camera;
     }
-    if (settings.stopMode == StopMode.shots && _shots >= settings.shots) {
+    // Checked after shooting so that the last planned picture is taken.
+    if (settings.stopMode == StopMode.shots && _shots >= settings.shots ||
+        settings.stopMode == StopMode.duration &&
+            _elapsed > settings.duration + const Duration(seconds: 1)) {
       return StopReason.planned;
     }
     if (_segmentStart != null &&
@@ -318,7 +318,8 @@ class Recorder extends Notifier<RecorderState> {
     _interrupted = true;
     _timer?.cancel();
     await _ticking;
-    if (state.phase != Phase.recording) return;
+    // The app may have come back while the last picture was being taken.
+    if (state.phase != Phase.recording || !_paused) return;
     _closeSegment();
     _publish(Phase.recording);
     await ref.read(cameraProvider).close();
@@ -350,8 +351,8 @@ class Recorder extends Notifier<RecorderState> {
     var saved = false;
     var failed = false;
     try {
-      await ref.read(cameraProvider).close();
       await device.dim(false);
+      await ref.read(cameraProvider).close();
       final store = await ref.read(storeProvider.future);
       _closeSegment();
       await _encoding;
@@ -368,7 +369,11 @@ class Recorder extends Notifier<RecorderState> {
         // The next launch marks it as interrupted.
       }
     }
-    await device.keepAwake(false);
+    try {
+      await device.keepAwake(false);
+    } on Object {
+      // The result must be shown either way.
+    }
     state = RecorderState(
       phase: Phase.done,
       shots: saved ? session.shots : _shots - _shotsBefore,

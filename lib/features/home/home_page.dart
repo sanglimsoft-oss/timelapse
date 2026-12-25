@@ -153,14 +153,15 @@ class _HomePageState extends ConsumerState<HomePage>
     await _openPreview();
   }
 
-  void _change(CaptureSettings value) {
-    final old = ref.read(settingsProvider).resolution;
-    ref.read(settingsProvider.notifier).set(value);
-    if (value.resolution != old) unawaited(_openPreview());
-  }
+  void _change(CaptureSettings value) =>
+      ref.read(settingsProvider.notifier).set(value);
 
   @override
   Widget build(BuildContext context) {
+    // Also covers the saved settings arriving after the first preview.
+    ref.listen(settingsProvider.select((s) => s.resolution), (_, _) {
+      if (!_away) unawaited(_openPreview());
+    });
     final settings = ref.watch(settingsProvider);
     final interrupted =
         ref.watch(sessionsProvider).value?.where((s) => !s.finished).length ??

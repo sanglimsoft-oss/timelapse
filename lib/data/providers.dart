@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:timelapse_core/timelapse_core.dart';
@@ -33,10 +35,37 @@ final statusProvider = FutureProvider.autoDispose<DeviceStatus>(
 );
 
 class SettingsNotifier extends Notifier<CaptureSettings> {
-  @override
-  CaptureSettings build() => const CaptureSettings();
+  bool _changed = false;
 
-  void set(CaptureSettings value) => state = value;
+  @override
+  CaptureSettings build() {
+    unawaited(_load());
+    return const CaptureSettings();
+  }
+
+  Future<void> _load() async {
+    try {
+      final store = await ref.read(storeProvider.future);
+      final saved = await store.settings();
+      if (saved != null && !_changed) state = saved;
+    } on Object {
+      // The defaults stay.
+    }
+  }
+
+  void set(CaptureSettings value) {
+    _changed = true;
+    state = value;
+    unawaited(_save(value));
+  }
+
+  Future<void> _save(CaptureSettings value) async {
+    try {
+      await (await ref.read(storeProvider.future)).saveSettings(value);
+    } on Object {
+      // Only the next launch is affected.
+    }
+  }
 }
 
 final settingsProvider = NotifierProvider<SettingsNotifier, CaptureSettings>(

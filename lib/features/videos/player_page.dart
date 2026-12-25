@@ -54,11 +54,13 @@ class _PlayerPageState extends State<PlayerPage> {
           : !_controller.value.isInitialized
           ? const CircularProgressIndicator()
           : GestureDetector(
-              onTap: () => setState(
-                () => _controller.value.isPlaying
-                    ? _controller.pause()
-                    : _controller.play(),
-              ),
+              onTap: () => setState(() {
+                unawaited(
+                  _controller.value.isPlaying
+                      ? _controller.pause()
+                      : _controller.play(),
+                );
+              }),
               child: AspectRatio(
                 aspectRatio: _controller.value.aspectRatio,
                 child: VideoPlayer(_controller),

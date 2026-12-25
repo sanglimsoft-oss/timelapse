@@ -19,7 +19,8 @@ class FakeCamera implements CameraDevice {
   Widget preview() => const SizedBox.expand();
 
   @override
-  Future<void> capture(String path) => File(path).writeAsBytes([1, 2, 3]);
+  Future<void> capture(String path) =>
+      File(path).writeAsBytes([0xFF, 0xD8, 0xFF]);
 
   @override
   Future<void> close() async {}

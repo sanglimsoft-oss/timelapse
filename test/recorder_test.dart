@@ -63,12 +63,45 @@ void main() {
     final session = await store.create(settings, time);
     final frames = store.framesDir(session, 0);
     await frames.create();
-    await File('${frames.path}/000000.jpg').writeAsBytes([1]);
+    await File('${frames.path}/000000.jpg').writeAsBytes([0xFF, 0xD8]);
+    await File('${frames.path}/000001.jpg').writeAsBytes([]);
 
     final found = (await store.list()).single;
     expect(found.finished, isFalse);
     expect(await store.finish(found), isTrue);
     expect(found.shots, 1);
+  });
+
+  test('a damaged picture folder does not block saving', () async {
+    final session = await store.create(settings, time);
+    final frames = store.framesDir(session, 0);
+    await frames.create();
+    await File('${frames.path}/000000.jpg').writeAsBytes([]);
+
+    expect(await store.finish(session), isFalse);
+    expect(await store.list(), isEmpty);
+  });
+
+  test('keeps the chosen settings and ignores a damaged file', () async {
+    await store.saveSettings(settings);
+    expect((await store.settings())?.interval, settings.interval);
+    await File('${root.path}/settings.json').writeAsString('{"fps":0');
+    expect(await store.settings(), isNull);
+  });
+
+  test('takes the last picture of a timed session', () async {
+    final recorder = container.read(recorderProvider.notifier);
+    const timed = CaptureSettings(
+      interval: Duration(seconds: 1),
+      duration: Duration(seconds: 2),
+    );
+    await recorder.start(timed, lens, timer: false);
+    for (var i = 0; i < 3; i++) {
+      time = time.add(const Duration(milliseconds: 1001));
+      await recorder.tick();
+    }
+    expect(container.read(recorderProvider).shots, 3);
+    expect(container.read(recorderProvider).phase, Phase.done);
   });
 
   test('refuses to start without free space', () async {

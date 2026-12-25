@@ -95,7 +95,13 @@ class PlatformDevice implements Device {
   Future<void> dim(bool on) => _channel.invokeMethod('dim', {'on': on});
 
   @override
-  Future<void> saveToGallery(String path) => Gal.putVideo(path);
+  Future<void> saveToGallery(String path) async {
+    // Android 10 and older need the permission asked first.
+    if (!await Gal.hasPermission() && !await Gal.requestPermission()) {
+      throw StateError('No gallery access.');
+    }
+    await Gal.putVideo(path);
+  }
 
   @override
   Future<void> share(String path, {Rect? origin}) async {

@@ -38,6 +38,8 @@ class _CapturePageState extends ConsumerState<CapturePage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final recorder = ref.read(recorderProvider.notifier);
+    // iOS keeps the lowered brightness for other apps, so give it back.
+    if (state != AppLifecycleState.resumed && _dim) _setDim(false);
     if (state == AppLifecycleState.paused) {
       unawaited(recorder.suspend());
     } else if (state == AppLifecycleState.resumed) {
@@ -113,6 +115,7 @@ class _CapturePageState extends ConsumerState<CapturePage>
       child: Center(
         child: Text(
           '● ${context.t('Recording', '촬영 중')} · ${state.shots}\n'
+          '${clock(state.elapsed)}\n'
           '${context.t('Tap to brighten', '눌러서 밝게')}',
           textAlign: TextAlign.center,
           style: const TextStyle(color: Colors.white38),
@@ -170,7 +173,8 @@ class _CapturePageState extends ConsumerState<CapturePage>
               children: [
                 Text(
                   clock(state.elapsed),
-                  style: Theme.of(context).textTheme.headlineLarge,
+                  // This context is above the dark theme of this page.
+                  style: const TextStyle(fontSize: 32, color: Colors.white),
                 ),
                 Text(
                   '● ${context.t('Shots', '찍은 장수')}: ${state.shots}',
