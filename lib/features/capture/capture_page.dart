@@ -81,7 +81,27 @@ class _CapturePageState extends ConsumerState<CapturePage>
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(recorderProvider);
+    // The recorder publishes ten times a second; the clock shows seconds, and
+    // the camera preview must not rebuild in between.
+    ref.watch(
+      recorderProvider.select(
+        (s) => (
+          s.phase,
+          s.shots,
+          s.skipped,
+          s.elapsed.inSeconds,
+          s.status,
+          s.warnings,
+          s.paused,
+          s.interrupted,
+          s.cameraTrouble,
+          s.reason,
+          s.saved,
+          s.saveFailed,
+        ),
+      ),
+    );
+    final state = ref.read(recorderProvider);
     final done = state.phase == Phase.done;
     if (state.phase != Phase.recording) _dim = false;
     return PopScope(
