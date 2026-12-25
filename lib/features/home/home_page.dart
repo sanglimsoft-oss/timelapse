@@ -54,6 +54,7 @@ class _HomePageState extends ConsumerState<HomePage>
   bool _failed = false;
   bool _away = false;
   bool _starting = false;
+  int _delay = 0;
 
   @override
   void initState() {
@@ -129,7 +130,11 @@ class _HomePageState extends ConsumerState<HomePage>
     _away = true;
     final error = await ref
         .read(recorderProvider.notifier)
-        .start(ref.read(settingsProvider), lens);
+        .start(
+          ref.read(settingsProvider),
+          lens,
+          delay: Duration(seconds: _delay),
+        );
     if (!mounted) return;
     setState(() => _starting = false);
     if (error == null) {
@@ -314,6 +319,14 @@ class _HomePageState extends ConsumerState<HomePage>
               name: (n) => '$n',
               onSelected: (n) => _change(settings.copyWith(shots: n)),
             ),
+          _Choices<int>(
+            label: context.t('Start delay', '촬영 시작 지연'),
+            values: const [0, 3, 10],
+            selected: _delay,
+            name: (s) =>
+                s == 0 ? context.t('None', '없음') : '$s${context.t(' s', '초')}',
+            onSelected: (s) => setState(() => _delay = s),
+          ),
           const _Estimate(),
           const SizedBox(height: SlGap.s),
           Text(

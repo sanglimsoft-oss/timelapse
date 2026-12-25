@@ -98,6 +98,7 @@ class _CapturePageState extends ConsumerState<CapturePage>
           s.reason,
           s.saved,
           s.saveFailed,
+          s.startsIn,
         ),
       ),
     );
@@ -190,10 +191,17 @@ class _CapturePageState extends ConsumerState<CapturePage>
             padding: const EdgeInsets.all(SlGap.m),
             child: Column(
               children: [
-                HeroNumber(
-                  clock(state.elapsed),
-                  caption: '● ${context.t('Shots', '찍은 장수')}: ${state.shots}',
-                ),
+                if (state.startsIn > 0)
+                  HeroNumber(
+                    '${state.startsIn}',
+                    unit: context.t('s', '초'),
+                    caption: context.t('Starting soon', '곧 촬영을 시작해요'),
+                  )
+                else
+                  HeroNumber(
+                    clock(state.elapsed),
+                    caption: '● ${context.t('Shots', '찍은 장수')}: ${state.shots}',
+                  ),
                 if (state.skipped > 0)
                   Text('${context.t('Missed', '놓친 장수')}: ${state.skipped}'),
                 if (status != null)

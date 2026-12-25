@@ -28,6 +28,7 @@ class RecorderState {
     this.reason,
     this.saved = false,
     this.saveFailed = false,
+    this.startsIn = 0,
   });
 
   final Phase phase;
@@ -48,6 +49,9 @@ class RecorderState {
 
   /// Joining failed; the pictures are kept for another try.
   final bool saveFailed;
+
+  /// Seconds left of the start delay.
+  final int startsIn;
 }
 
 /// Runs one shooting session.
@@ -96,6 +100,7 @@ class Recorder extends Notifier<RecorderState> {
     Lens lens, {
     Session? resume,
     bool timer = true,
+    Duration delay = Duration.zero,
   }) async {
     if (state.phase != Phase.idle && state.phase != Phase.done) {
       return StartError.busy;
@@ -140,7 +145,8 @@ class Recorder extends Notifier<RecorderState> {
       _paused = false;
       _interrupted = false;
       _lastStatus = now();
-      _runStart = now();
+      // The delay keeps a tripod from shaking the first pictures.
+      _runStart = now().add(delay);
       _schedule = CaptureSchedule(
         // Give the camera a moment to set exposure.
         start: _runStart.add(const Duration(seconds: 1)),
@@ -175,7 +181,10 @@ class Recorder extends Notifier<RecorderState> {
     );
   }
 
-  Duration get _elapsed => _activeBefore + now().difference(_runStart);
+  Duration get _elapsed {
+    final run = now().difference(_runStart);
+    return run.isNegative ? _activeBefore : _activeBefore + run;
+  }
 
   /// Takes the due picture and watches the device. Never runs twice at once.
   Future<void> tick() {
@@ -297,6 +306,7 @@ class Recorder extends Notifier<RecorderState> {
   }
 
   void _publish(Phase phase, {StopReason? reason}) {
+    final wait = _runStart.difference(now());
     state = RecorderState(
       phase: phase,
       shots: _shots,
@@ -308,6 +318,9 @@ class Recorder extends Notifier<RecorderState> {
       interrupted: _interrupted,
       cameraTrouble: _failures > 0,
       reason: reason,
+      startsIn: phase == Phase.recording && wait > Duration.zero
+          ? (wait.inMilliseconds / 1000).ceil()
+          : 0,
     );
   }
 
